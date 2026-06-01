@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SatMonitor — Monitoramento Ambiental via Satélite</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', Arial, sans-serif; background: #0a0e1a; color: #e0e6f0; min-height: 100vh; }
+
+    header {
+      background: linear-gradient(135deg, #0d1b2a 0%, #1a2744 100%);
+      border-bottom: 2px solid #1e3a5f;
+      padding: 20px 32px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    header .logo { display: flex; align-items: center; gap: 14px; }
+    header .logo .icon { font-size: 2rem; }
+    header h1 { font-size: 1.6rem; font-weight: 700; color: #7ecfff; letter-spacing: 0.5px; }
+    header .sub { font-size: 0.78rem; color: #8899bb; margin-top: 2px; }
+    header .timestamp { font-size: 0.75rem; color: #556688; text-align: right; }
+    header .timestamp span { display: block; color: #7ecfff; font-size: 0.8rem; }
+
+    .container { max-width: 1200px; margin: 0 auto; padding: 28px 24px; }
+
+    .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-bottom: 32px; }
+    .card {
+      background: #111827;
+      border: 1px solid #1e3a5f;
+      border-radius: 10px;
+      padding: 22px 24px;
+      display: flex; align-items: center; gap: 18px;
+    }
+    .card .card-icon { font-size: 2.2rem; }
+    .card .card-value { font-size: 2.4rem; font-weight: 700; line-height: 1; }
+    .card .card-label { font-size: 0.78rem; color: #8899bb; margin-top: 4px; text-transform: uppercase; letter-spacing: 0.5px; }
+    .card.blue  .card-value { color: #7ecfff; }
+    .card.red   .card-value { color: #ff6b6b; }
+    .card.orange .card-value { color: #ffaa44; }
+
+    section { margin-bottom: 36px; }
+    section h2 { font-size: 1.05rem; font-weight: 600; color: #7ecfff; margin-bottom: 14px;
+                 padding-bottom: 8px; border-bottom: 1px solid #1e3a5f; text-transform: uppercase; letter-spacing: 0.5px; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.87rem; }
+    thead tr { background: #111827; }
+    thead th { padding: 10px 14px; text-align: left; color: #8899bb; font-weight: 600;
+               text-transform: uppercase; font-size: 0.73rem; letter-spacing: 0.5px; border-bottom: 1px solid #1e3a5f; }
+    tbody tr { border-bottom: 1px solid #161e30; transition: background 0.15s; }
+    tbody tr:hover { background: #111827; }
+    tbody td { padding: 10px 14px; }
+
+    .badge {
+      display: inline-block; padding: 3px 10px; border-radius: 12px;
+      font-size: 0.73rem; font-weight: 600; letter-spacing: 0.3px;
+    }
+    .badge-ativo      { background: #0d3320; color: #4ade80; }
+    .badge-critico    { background: #3d0e0e; color: #ff6b6b; }
+    .badge-emergencia { background: #4d0505; color: #ff3333; border: 1px solid #ff3333; }
+    .badge-alerta     { background: #3d2800; color: #ffaa44; }
+    .badge-atencao    { background: #1e2e0d; color: #a3e635; }
+
+    .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: #4ade80; }
+
+    footer { text-align: center; padding: 20px; font-size: 0.72rem; color: #3d4f6a;
+             border-top: 1px solid #161e30; margin-top: 16px; }
+    footer span { color: #556688; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="icon">&#x1F6F0;</div>
+    <div>
+      <h1>SatMonitor</h1>
+      <div class="sub">Dashboard de Monitoramento Ambiental via Satélite &mdash; FIAP GS 2026</div>
+    </div>
+  </div>
+  <div class="timestamp">
+    Última atualização<br>
+    <span>{{ gerado_em }}</span>
+  </div>
+</header>
+
+<div class="container">
+
+  <div class="cards">
+    <div class="card blue">
+      <div class="card-icon">&#x1F4E1;</div>
+      <div>
+        <div class="card-value">{{ total_sat }}</div>
+        <div class="card-label">Satélites Ativos</div>
+      </div>
+    </div>
+    <div class="card red">
+      <div class="card-icon">&#x26A0;</div>
+      <div>
+        <div class="card-value">{{ criticos }}</div>
+        <div class="card-label">Alertas Críticos / Emergência</div>
+      </div>
+    </div>
+    <div class="card orange">
+      <div class="card-icon">&#x1F321;</div>
+      <div>
+        <div class="card-value">{{ temp_max }}&deg;C</div>
+        <div class="card-label">Temperatura Máxima Registrada</div>
+      </div>
+    </div>
+  </div>
+
+  <section>
+    <h2>&#x1F4E1; Frota de Satélites</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>#</th><th>Satélite</th><th>Operador</th><th>Altitude (km)</th><th>Missão</th><th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in satelites %}
+        <tr>
+          <td>{{ s.id }}</td>
+          <td><strong>{{ s.nome }}</strong></td>
+          <td>{{ s.operador }}</td>
+          <td>{{ s.altitude_km }}</td>
+          <td>{{ s.missao }}</td>
+          <td><span class="badge badge-ativo"><span class="dot"></span>{{ s.status }}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>&#x26A0; Alertas Ambientais Recentes</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>#</th><th>Satélite</th><th>Região</th><th>Bioma</th><th>Tipo</th><th>Área (km²)</th><th>Temp. (°C)</th><th>Data</th><th>Nível</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for a in alertas %}
+        <tr>
+          <td>{{ a.id }}</td>
+          <td><strong>{{ a.satelite }}</strong></td>
+          <td>{{ a.regiao }}</td>
+          <td>{{ a.bioma }}</td>
+          <td>{{ a.tipo }}</td>
+          <td>{{ a.area_km2 }}</td>
+          <td>{{ a.temperatura }}</td>
+          <td>{{ a.data }}</td>
+          <td>
+            {% if a.nivel == "Emergência" %}
+              <span class="badge badge-emergencia">{{ a.nivel }}</span>
+            {% elif a.nivel == "Crítico" %}
+              <span class="badge badge-critico">{{ a.nivel }}</span>
+            {% elif a.nivel == "Alerta" %}
+              <span class="badge badge-alerta">{{ a.nivel }}</span>
+            {% else %}
+              <span class="badge badge-atencao">{{ a.nivel }}</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+</div>
+
+<footer>
+  SatMonitor &mdash; Global Solution 2026 | Indústria Espacial &mdash; FIAP 2TSCP &nbsp;|&nbsp;
+  <span>Dados simulados para fins acadêmicos</span> &nbsp;|&nbsp;
+  Deploy: Azure Container Instances (eastus2)
+</footer>
+
+</body>
+</html>

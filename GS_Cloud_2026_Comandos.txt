@@ -1,0 +1,197 @@
+Emerson dos Santos Silva – RM562033
+
+
+COMANDOS EXECUTADOS — GS Cloud Solutions & Scalable Infrastructure 2026
+SatMonitor — Dashboard de Monitoramento Ambiental via Satélite
+Trilha B: Docker + Azure Container Registry (ACR) + Azure Container Instances (ACI)
+Região: eastus2
+
+
+================================================================================
+SEÇÃO 1: TESTE LOCAL — Docker Build e Run
+================================================================================
+
+# Entrar no diretório do projeto:
+cd gs-solution/
+
+# Build da imagem Docker (linux/amd64 — necessário para Azure ACI):
+# Nota: em Macs com Apple Silicon (M1/M2/M3) a imagem padrão é ARM64,
+# incompatível com o Azure Container Instances. Use buildx com --platform:
+docker buildx build --platform linux/amd64 -t satellite-monitor:amd64 --load .
+
+# Executar container localmente:
+docker run -d -p 8080:8080 --name sat-local satellite-monitor:amd64
+
+# Verificar container em execução:
+docker container ls --filter name=sat-local
+
+# Validar resposta da API de health:
+curl http://localhost:8080/health
+
+# Acessar dashboard no navegador:
+# http://localhost:8080
+
+# Testar endpoint de satélites:
+curl http://localhost:8080/api/satellites
+
+# Testar endpoint de alertas:
+curl http://localhost:8080/api/alerts
+
+# Parar e remover container local:
+docker stop sat-local
+docker rm sat-local
+
+
+================================================================================
+SEÇÃO 2: TESTE LOCAL COM DOCKER COMPOSE
+================================================================================
+
+# Subir com Docker Compose:
+docker compose up -d
+
+# Verificar logs:
+docker compose logs
+
+# Parar:
+docker compose down
+
+
+================================================================================
+SEÇÃO 3: AUTENTICAÇÃO E RESOURCE GROUP — Azure CLI
+================================================================================
+
+# Login na conta Azure:
+az login
+
+# Verificar assinatura ativa:
+az account show
+
+# Criar Resource Group na região eastus2:
+az group create \
+  --name gs-space-rg \
+  --location eastus2
+
+# Verificar Resource Group criado:
+az group show --name gs-space-rg
+
+
+================================================================================
+SEÇÃO 4: AZURE CONTAINER REGISTRY (ACR)
+================================================================================
+
+# Criar ACR com SKU Basic (menor custo):
+az acr create \
+  --resource-group gs-space-rg \
+  --name gsspacecr2026 \
+  --sku Basic \
+  --location eastus2
+
+# Verificar ACR criado:
+az acr show --name gsspacecr2026 --resource-group gs-space-rg
+
+# Fazer login no ACR:
+az acr login --name gsspacecr2026
+
+# Habilitar acesso admin (necessário para o ACI autenticar):
+az acr update \
+  --name gsspacecr2026 \
+  --admin-enabled true
+
+# Confirmar admin habilitado:
+az acr show --name gsspacecr2026 --query adminUserEnabled
+
+
+================================================================================
+SEÇÃO 5: TAG E PUSH DA IMAGEM PARA O ACR
+================================================================================
+
+# Criar tag da imagem (amd64) apontando para o ACR:
+docker tag satellite-monitor:amd64 gsspacecr2026.azurecr.io/satellite-monitor:v1
+
+# Enviar imagem para o ACR:
+docker push gsspacecr2026.azurecr.io/satellite-monitor:v1
+
+# Verificar imagem no repositório ACR:
+az acr repository list --name gsspacecr2026
+
+# Verificar tags da imagem:
+az acr repository show-tags \
+  --name gsspacecr2026 \
+  --repository satellite-monitor
+
+
+================================================================================
+SEÇÃO 6: AZURE CONTAINER INSTANCES (ACI)
+================================================================================
+
+# Obter credenciais do ACR (usuário e senha):
+ACR_USER=$(az acr credential show --name gsspacecr2026 --query username -o tsv)
+ACR_PASS=$(az acr credential show --name gsspacecr2026 --query passwords[0].value -o tsv)
+
+# Criar Azure Container Instance com IP público:
+az container create \
+  --resource-group gs-space-rg \
+  --name satellite-monitor \
+  --image gsspacecr2026.azurecr.io/satellite-monitor:v1 \
+  --cpu 1 \
+  --memory 1 \
+  --registry-login-server gsspacecr2026.azurecr.io \
+  --registry-username $ACR_USER \
+  --registry-password $ACR_PASS \
+  --ports 8080 \
+  --ip-address Public \
+  --location eastus2
+
+# Verificar status do container:
+az container show \
+  --resource-group gs-space-rg \
+  --name satellite-monitor \
+  --query "{estado:instanceView.state, ip:ipAddress.ip, porta:ipAddress.ports[0].port}" \
+  --output table
+
+
+================================================================================
+SEÇÃO 7: VALIDAÇÃO E ACESSO EXTERNO
+================================================================================
+
+# Obter IP público do container:
+az container show \
+  --resource-group gs-space-rg \
+  --name satellite-monitor \
+  --query ipAddress.ip \
+  --output tsv
+
+# Verificar logs da aplicação:
+az container logs \
+  --resource-group gs-space-rg \
+  --name satellite-monitor
+
+# Testar health check via curl (substituir <IP> pelo IP obtido acima):
+curl http://<IP>:8080/health
+
+# Testar API de satélites:
+curl http://<IP>:8080/api/satellites
+
+# Acessar dashboard no navegador:
+# http://<IP>:8080
+
+# Listar todos os recursos criados no Resource Group:
+az resource list \
+  --resource-group gs-space-rg \
+  --output table
+
+
+================================================================================
+SEÇÃO 8: EXCLUSÃO DOS RECURSOS DA AZURE
+================================================================================
+
+# Remover o Resource Group e todos os recursos associados:
+az group delete \
+  --name gs-space-rg \
+  --yes \
+  --no-wait
+
+# Confirmar que o Resource Group foi removido (retorna lista vazia):
+az group list \
+  --query "[?name=='gs-space-rg']" \
+  --output table
