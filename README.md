@@ -28,6 +28,8 @@ O **SatMonitor** é um dashboard web que simula o monitoramento ambiental via sa
 
 A solução simula diretamente a operação de satélites de observação terrestre — a mesma infraestrutura utilizada pelo CBERS-4A (INPE/CNSA), Landsat-9 (NASA/USGS), Aqua, Terra e Sentinel-2A (ESA) para monitorar o território brasileiro. Os dados apresentados refletem cenários reais de desmatamento na Amazônia, queimadas no Cerrado, seca na Caatinga e inundações no Pantanal, todos temas ativos de satélites operando hoje.
 
+> **Aviso:** todos os dados exibidos no dashboard são **fictícios e gerados para fins exclusivamente acadêmicos**. Nenhuma informação representa monitoramento real, alertas operacionais ou dados oficiais de qualquer agência espacial (INPE, NASA, ESA ou similares). Os nomes dos satélites são utilizados apenas como referência temática ao contexto da indústria espacial.
+
 ---
 
 ## Tecnologias Utilizadas
@@ -100,29 +102,17 @@ Fluxo de build:
 gs-solution/
 ├── Dockerfile
 ├── docker-compose.yml
-├── GS_Cloud_2026_Comandos.txt
+├── GS_Cloud_2026_Comandos.txt   # todos os comandos Azure CLI por seção
+├── GS_Cloud_2026.html           # documentação completa com prints embutidos
 ├── README.md
-├── screenshots/
-│   ├── 01_docker_build.png
-│   ├── 02_docker_run_local.png
-│   ├── 03_app_local_browser.png
-│   ├── 04_az_login.png
-│   ├── 05_az_group_create.png
-│   ├── 06_az_acr_create.png
-│   ├── 07_az_acr_login.png
-│   ├── 08_docker_tag_push.png
-│   ├── 09_az_acr_repository.png
-│   ├── 10_az_container_create.png
-│   ├── 11_az_container_status.png
-│   ├── 12_app_azure_browser.png
-│   ├── 13_az_portal_recursos.png
-│   └── 14_az_group_delete.png
 └── app/
     ├── app.py
     ├── requirements.txt
     └── templates/
         └── index.html
 ```
+
+> Os prints de evidência (14 screenshots) não estão versionados no repositório por serem arquivos binários de grande volume. Todos estão embutidos no arquivo `GS_Cloud_2026.html`, que constitui a documentação completa da entrega.
 
 ---
 
@@ -232,22 +222,24 @@ az group delete --name gs-space-rg --yes --no-wait
 
 ## Evidências (Screenshots)
 
-| # | Arquivo | Descrição |
-|---|---------|-----------|
-| 01 | `01_docker_build.png` | Build da imagem Docker finalizado |
-| 02 | `02_docker_run_local.png` | Container local em execução |
-| 03 | `03_app_local_browser.png` | Dashboard no browser (localhost:8080) |
-| 04 | `04_az_login.png` | Autenticação na Azure via CLI |
-| 05 | `05_az_group_create.png` | Resource Group criado (eastus2) |
-| 06 | `06_az_acr_create.png` | ACR criado (gsspacecr2026) |
-| 07 | `07_az_acr_login.png` | Login no ACR — "Login Succeeded" |
-| 08 | `08_docker_tag_push.png` | Push da imagem para o ACR |
-| 09 | `09_az_acr_repository.png` | Imagem listada no repositório ACR |
-| 10 | `10_az_container_create.png` | ACI criado com IP público |
-| 11 | `11_az_container_status.png` | Container Running na Azure |
-| 12 | `12_app_azure_browser.png` | Dashboard acessado via IP público Azure |
-| 13 | `13_az_portal_recursos.png` | Portal Azure — recursos do RG |
-| 14 | `14_az_group_delete.png` | Exclusão do Resource Group |
+Os 14 prints de execução estão embutidos no arquivo `GS_Cloud_2026.html` e cobrem toda a sequência do projeto:
+
+| # | Descrição |
+|---|-----------|
+| 01 | `docker buildx build --platform linux/amd64` |
+| 02 | `docker run` — container local em execução |
+| 03 | Dashboard no browser — localhost:8080 |
+| 04 | `az account show` — conta Azure ativa |
+| 05 | `az group create` — Resource Group eastus2 |
+| 06 | `az acr create` — ACR gsspacecr2026 criado |
+| 07 | `az acr login` — Login Succeeded + admin enabled |
+| 08 | `docker push` — imagem enviada ao ACR |
+| 09 | `az acr repository list` — imagem v1 no repositório |
+| 10 | `az container create` — ACI provisionado |
+| 11 | `az container show` — Running com IP público |
+| 12 | Dashboard no browser — IP público Azure |
+| 13 | `az resource list` — recursos do Resource Group |
+| 14 | `az group delete` — exclusão confirmada |
 
 ---
 
